@@ -1,0 +1,8 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+// base './' + hash routing: the build works from any static host path.
+export default defineConfig({
+  base: './',
+  plugins: [react()],
+})
