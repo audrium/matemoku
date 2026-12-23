@@ -8,6 +8,18 @@ Lithuanian general curriculum (see [docs/curriculum.md](docs/curriculum.md)). Li
 - Moku the fox coaches: after a mistake it shows a step-by-step explanation computed for that exact exercise.
 - Points (XP), daily streak and 1-3 stars per level are stored in `localStorage` (no accounts yet).
 
+## 3D adventure
+
+Each grade has a "Nuotykis 3D" mode: Moku runs through Fox Valley (three.js via react-three-fiber).
+10 obstacles block the trail; each asks a mixed problem for the grade, getting harder along the way.
+Gates, rocks, the bridge and the chest open a question panel; logs and hedges are solved by stepping on the
+answer stone. Hearts, hints and points follow the same rules as the 2D game. Stars along the trail give +1 point.
+
+- Controls: arrow keys / WASD, or hold the mouse button and Moku runs towards the cursor.
+- Loaded lazily (about 275 kB gzipped) so the 2D game stays light. Needs WebGL 2.
+- Scene code lives in `src/adventure/`; `world.ts` is the pure layout (trail, terrain, river, obstacle spots).
+- Open with `?debug` (e.g. `/?debug#/g/2/adventure`) to expose `window.__adv` for automated playthroughs.
+
 ## Develop
 
 ```sh
@@ -45,3 +57,4 @@ blender/preview.sh idle happy    # one frame per pose -> blender/out/sheet-*.png
 ```
 
 Poses: `idle`, `happy`, `think`, `sad`, `wave`, `cheer` (animated WebP with transparency).
+`blender/build-assets.sh glb` exports the real-time fox (`public/models/fox.glb`) with named joints the 3D game animates.

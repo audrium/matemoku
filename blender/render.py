@@ -67,7 +67,11 @@ def finish(obj, name, parent, loc, scale, rot, material):
     return obj
 
 
-def sphere(name, parent, loc, scale, material, rot=(0, 0, 0), seg=48):
+SEG = 48  # sphere resolution; lowered for the real-time GLB export
+
+
+def sphere(name, parent, loc, scale, material, rot=(0, 0, 0), seg=None):
+    seg = min(seg or SEG, SEG)
     bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=seg // 2, radius=1)
     return finish(bpy.context.active_object, name, parent, loc, scale, rot, material)
 
@@ -111,8 +115,10 @@ def build_fox():
     sphere("torso", body, (0, 0, 1.0), (0.78, 0.7, 0.82), orange)
     sphere("belly", body, (0, -0.42, 0.92), (0.5, 0.32, 0.6), cream)
     for side, x in (("L", -0.38), ("R", 0.38)):
-        sphere("leg" + side, body, (x, -0.05, 0.38), (0.24, 0.24, 0.3), orange)
-        sphere("foot" + side, body, (x, -0.22, 0.14), (0.26, 0.32, 0.15), dark)
+        hip = empty("leg" + side, body, (x, -0.05, 0.62))  # pivot so the 3D game can swing legs
+        rig["leg" + side] = hip
+        sphere("legFur" + side, hip, (0, 0, -0.24), (0.24, 0.24, 0.3), orange)
+        sphere("foot" + side, hip, (0, -0.17, -0.48), (0.26, 0.32, 0.15), dark)
 
     tail = empty("tail", body, (0.5, 0.45, 0.55))
     rig["tail"] = tail
@@ -305,7 +311,7 @@ def render_logo():
     sc = bpy.context.scene
     rig = build_fox()
     pose(rig, head=-8, eyes="happy", mouth="open", ears=-5)
-    for n in ("torso", "belly", "legL", "legR", "footL", "footR", "tailFur", "tailTip", "armFurL", "armFurR",
+    for n in ("torso", "belly", "legFurL", "legFurR", "footL", "footR", "tailFur", "tailTip", "armFurL", "armFurR",
               "pawL", "pawR"):
         show(bpy.data.objects[n], False)
     rig["root"].location = (-4.3, 0, -2.25)
@@ -344,8 +350,22 @@ def render_logo():
     bpy.ops.render.render(write_still=True)
 
 
+def export_glb():
+    """Real-time model for the 3D adventure: same fox, lower poly, named pivots (head, armL/R, legL/R, tail, earL/R)."""
+    global SEG
+    SEG = 20
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    build_fox()
+    out = os.path.join(ROOT, "public", "models")
+    os.makedirs(out, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out, "fox.glb"), export_format="GLB", export_apply=True, export_yup=True)
+
+
 if __name__ == "__main__":
-    targets = ARGS or list(POSES) + ["logo"]
+    targets = ARGS or list(POSES) + ["logo", "glb"]
+    if "glb" in targets:
+        export_glb()
+        MATS.clear()
     poses = [p for p in targets if p in POSES]
     if poses:
         render_poses(poses)

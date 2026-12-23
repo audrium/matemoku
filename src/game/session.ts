@@ -11,6 +11,8 @@ export type Phase = 'ask' | 'correct' | 'wrong' | 'done' | 'failed'
 
 export interface Session {
   problem: Problem
+  /** correct answers needed to finish */
+  target: number
   phase: Phase
   solved: number
   hearts: number
@@ -27,8 +29,9 @@ export interface Session {
   gainedHeart: boolean
 }
 
-export const start = (problem: Problem): Session => ({
+export const start = (problem: Problem, target = TARGET): Session => ({
   problem,
+  target,
   phase: 'ask',
   solved: 0,
   hearts: MAX_HEARTS,
@@ -70,7 +73,7 @@ export function answer(s: Session, choice: number): Session {
     xp: s.xp + gainedXp,
     gainedXp,
     gainedHeart,
-    phase: solved >= TARGET ? 'done' : 'correct',
+    phase: solved >= s.target ? 'done' : 'correct',
   }
 }
 

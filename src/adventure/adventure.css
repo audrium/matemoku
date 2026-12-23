@@ -1,0 +1,179 @@
+.adventure {
+  position: fixed;
+  inset: 0;
+  background: #cfe8f2;
+  overflow: hidden;
+  user-select: none;
+}
+
+.adventure canvas {
+  touch-action: none;
+  cursor: pointer;
+}
+
+.adv-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.adv-top > * {
+  pointer-events: auto;
+}
+
+.adv-hearts {
+  font-size: 1.5rem;
+  filter: drop-shadow(0 2px 2px #0003);
+}
+
+.adv-hearts .pop {
+  display: inline-block;
+  animation: pop 0.6s;
+}
+
+.adv-dots {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #fffc;
+  margin-left: auto;
+}
+
+.adv-dots span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #e3d6c8;
+}
+
+.adv-dots .done {
+  background: var(--gold);
+  box-shadow: 0 2px 0 #d89b00;
+}
+
+.adv-dots .now {
+  background: var(--green);
+  animation: pulse 1.6s infinite;
+}
+
+.adv-question {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0; /* not transform: the slide-in animation owns that */
+  text-align: center;
+  background: #fffaf2f0;
+  border: 3px solid #fff;
+  border-radius: 24px;
+  box-shadow: 0 12px 40px #0003;
+  animation: slide-in 0.3s ease;
+}
+
+.adv-question.card {
+  top: 70px;
+  padding: 10px 26px 12px;
+}
+
+.adv-question.panel {
+  top: 74px;
+  width: min(640px, calc(100% - 24px));
+  padding: 16px 22px 22px;
+}
+
+.adv-question.solved {
+  border-color: var(--green);
+}
+
+.adv-question .prompt {
+  font-size: 1.25rem;
+  margin-bottom: 4px;
+}
+
+.adv-question .expr {
+  font-size: clamp(2rem, 6vw, 3rem);
+  margin: 0 0 10px;
+}
+
+.adv-question.card .expr {
+  margin-bottom: 2px;
+}
+
+.adv-question.solved .expr {
+  color: var(--green-dark);
+  margin: 0;
+}
+
+.adv-question .choice {
+  min-height: 64px;
+  font-size: 1.5rem;
+}
+
+.adv-step {
+  margin: 0;
+  font-weight: 800;
+  color: var(--orange-dark);
+}
+
+.adv-coach {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: min(560px, calc(100% - 24px));
+  pointer-events: none;
+}
+
+.adv-coach .bubble {
+  max-height: 40vh;
+  font-size: 1.05rem;
+  padding: 10px 16px;
+}
+
+.adv-coach .bubble-title {
+  font-size: 1.15rem;
+}
+
+.adv-coach.think .bubble {
+  border-color: #ffd0a6;
+}
+
+.adv-coach.happy .bubble {
+  border-color: #bfe6a6;
+}
+
+.adv-intro p {
+  margin: 8px 0;
+}
+
+.adv-controls {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  text-align: left;
+  display: grid;
+  gap: 6px;
+}
+
+.adv-controls li {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff4e6;
+  font-weight: 700;
+}
+
+.adv-fallback {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  text-align: center;
+  padding: 20px;
+}

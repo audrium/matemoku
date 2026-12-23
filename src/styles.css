@@ -413,6 +413,41 @@ h2 {
   box-shadow: 0 6px 0 #0003;
 }
 
+.topic-card.adventure-card {
+  grid-column: 1 / -1;
+  min-height: 130px;
+  color: #fff;
+  border-color: transparent;
+  background-size: cover;
+  background-position: center 30%;
+  box-shadow: 0 6px 0 #3f86c0;
+  text-shadow: 0 2px 4px #0006;
+}
+
+.topic-card.adventure-card:hover {
+  border-color: #fff;
+  box-shadow: 0 8px 0 #3f86c0;
+}
+
+.topic-card.adventure-card .muted,
+.topic-card.adventure-card .topic-meta {
+  color: #fff;
+}
+
+.topic-card.adventure-card .topic-icon {
+  background: #fff8;
+}
+
+.badge-3d {
+  display: inline-block;
+  padding: 0 8px;
+  margin-left: 6px;
+  border-radius: 8px;
+  background: var(--orange);
+  font-size: 0.9rem;
+  vertical-align: middle;
+}
+
 .topic-card.mix .muted {
   color: #fffd;
 }

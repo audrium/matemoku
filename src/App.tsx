@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { GRADES, findTopic } from './game/curriculum'
 import type { GradeNo } from './game/types'
 import { Header } from './components/Header'
@@ -11,12 +11,23 @@ import { useStore } from './storage/store'
 
 const isGrade = (g: number): g is GradeNo => g in GRADES
 
+// the 3D adventure (three.js) loads only when opened
+const Adventure = lazy(() => import('./adventure/Adventure'))
+
 export function App() {
   const route = useRoute()
   const { lang } = useStore()
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
+
+  const adv = route.match(/^g\/(\d)\/adventure$/)
+  if (adv && isGrade(Number(adv[1])))
+    return (
+      <Suspense fallback={<div className="adv-fallback">…</div>}>
+        <Adventure grade={Number(adv[1]) as GradeNo} />
+      </Suspense>
+    )
 
   // routes: g/:grade[/t/:topic[/l/:level]]
   const m = route.match(/^g\/(\d)(?:\/t\/(\w+)(?:\/l\/(\d))?)?$/)

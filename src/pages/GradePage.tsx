@@ -3,7 +3,7 @@ import { topicProgress } from '../game/progress'
 import type { GradeNo } from '../game/types'
 import { useT } from '../i18n'
 import { navigate, paths } from '../router'
-import { useStore } from '../storage/store'
+import { levelKey, useStore } from '../storage/store'
 
 export function GradePage({ grade }: { grade: GradeNo }) {
   const t = useT()
@@ -22,6 +22,20 @@ export function GradePage({ grade }: { grade: GradeNo }) {
         <p className="muted">{t.ui.gradeRange[grade - 1]}</p>
       </div>
       <div className="topics">
+        <button
+          className="topic-card adventure-card"
+          style={{ backgroundImage: `linear-gradient(90deg, #1d5f8fd9, #1d5f8f40 55%, transparent), url(${import.meta.env.BASE_URL}adventure-card.jpg)` }}
+          onClick={() => navigate(`g/${grade}/adventure`)}
+        >
+          <span className="topic-icon">🦊</span>
+          <span className="topic-text">
+            <strong>
+              {t.adv.title} <span className="badge-3d">3D</span>
+            </strong>
+            <span className="muted">{t.adv.cardDesc}</span>
+            <span className="topic-meta">{'★'.repeat(stars[levelKey(grade, 'adventure', 1)] ?? 0) || '☆☆☆'}</span>
+          </span>
+        </button>
         {topics.map((topic) => {
           const p = topicProgress(stars, grade, topic.id)
           const [title, desc] = t.topics[topic.id as keyof typeof t.topics]

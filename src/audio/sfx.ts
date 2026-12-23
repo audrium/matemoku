@@ -29,6 +29,10 @@ const SOUNDS = {
     tone(185, 0.12, 0.25, 'sawtooth', 0.07)
   },
   heart: () => [988, 1319, 1568].forEach((f, i) => tone(f, i * 0.07, 0.15, 'sine', 0.12)),
+  chime: () => {
+    tone(1568, 0, 0.12, 'sine', 0.08)
+    tone(2093, 0.06, 0.2, 'sine', 0.07)
+  },
   done: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.1, 0.3, 'triangle', 0.14)),
   failed: () => [392, 330, 262].forEach((f, i) => tone(f, i * 0.15, 0.3, 'triangle', 0.1)),
 }
