@@ -29,12 +29,20 @@ function problemFor(grade: GradeNo, i: number, lang: Lang): Problem {
   return p
 }
 
+// Probe once and free the probe context: browsers keep only ~16 live WebGL contexts and drop the
+// oldest (the game canvas) when more are created, which blanked the scene for a few seconds.
+let webgl: boolean | undefined
 const hasWebGL = () => {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2')
-  } catch {
-    return false
+  if (webgl === undefined) {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2')
+      webgl = !!gl
+      gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    } catch {
+      webgl = false
+    }
   }
+  return webgl
 }
 
 export default function Adventure({ grade }: { grade: GradeNo }) {
