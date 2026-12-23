@@ -31,8 +31,10 @@ npm run build    # static site in dist/
 
 ## Deploy
 
-`dist/` is a fully static site with hash routing and relative paths, so it can be served from any
-host or sub-path (Netlify, Vercel, GitHub Pages, S3...) without rewrite rules.
+Every push to `main` runs `.github/workflows/deploy.yml`: install, test, build, publish `dist/` to GitHub Pages,
+served at **https://matemoku.lt**. The site uses hash routing and relative paths, so it also works from
+`https://audrium.github.io/matemoku/` and needs no rewrite rules. Run it manually from the Actions tab
+("Deploy to GitHub Pages" -> Run workflow).
 
 ## Structure
 
