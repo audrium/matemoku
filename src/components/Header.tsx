@@ -1,3 +1,4 @@
+import { trackEvent } from '../analytics'
 import { play } from '../audio/sfx'
 import { useT } from '../i18n'
 import { navigate, paths } from '../router'
@@ -30,7 +31,10 @@ export function Header() {
         </span>
         <div className="lang" role="group" aria-label={t.ui.language}>
           {(['lt', 'en'] as const).map((l) => (
-            <button key={l} className={s.lang === l ? 'on' : ''} onClick={() => actions.setLang(l)} aria-pressed={s.lang === l}>
+            <button key={l} className={s.lang === l ? 'on' : ''} onClick={() => {
+              if (l !== s.lang) trackEvent('language', { lang: l })
+              actions.setLang(l)
+            }} aria-pressed={s.lang === l}>
               {l.toUpperCase()}
             </button>
           ))}

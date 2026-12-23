@@ -49,7 +49,7 @@ export const en: Messages = {
     treasure: 'Topic treasure',
     resetProgress: 'Reset progress',
     resetConfirm: 'Delete all progress in this browser?',
-    footer: 'MateMoku - I can do maths! Progress is stored only in this browser.',
+    footer: 'MateMoku - I can do maths! Progress is stored only in this browser. Visits are counted anonymously, without cookies.',
   },
   coach: {
     start: ['Pick the right answer!', 'Go for it, you can do it!', "Let's see what you know!"],

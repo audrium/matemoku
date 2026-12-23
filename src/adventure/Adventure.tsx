@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { secondsSince, trackEvent } from '../analytics'
 import { createAmbience, type Ambience } from '../audio/ambient'
 import { play } from '../audio/sfx'
 import { Fox, type Mood as FoxMood } from '../components/Fox'
@@ -59,6 +60,9 @@ export default function Adventure({ grade }: { grade: GradeNo }) {
   const [starCount, setStarCount] = useState(0)
   const [coach, setCoach] = useState<{ mood: FoxMood; text: string; hint?: string[] }>({ mood: 'wave', text: t.adv.intro })
   const amb = useRef<Ambience>(undefined)
+  const startedAt = useRef(0)
+  const starsRef = useRef(0)
+  starsRef.current = starCount
 
   const kind = KINDS[Math.min(s.solved, KINDS.length - 1)]
   const isPads = PAD_KINDS.includes(kind)
@@ -92,7 +96,10 @@ export default function Adventure({ grade }: { grade: GradeNo }) {
         setTimeout(() => (gm.mood = 'normal'), 1500)
         if (PAD_KINDS.includes(KINDS[cur.solved])) gm.knock = 0.45
         say('think', pick(t.coach.wrong), r.problem.hint)
-        if (r.phase === 'failed') setPhase('failed')
+        if (r.phase === 'failed') {
+          setPhase('failed')
+          trackEvent('adventure_failed', { grade, obstacle: cur.solved + 1, seconds: secondsSince(startedAt.current) })
+        }
         return
       }
       play('correct')
@@ -105,6 +112,7 @@ export default function Adventure({ grade }: { grade: GradeNo }) {
         const st = starsFor(r.mistakes)
         actions.saveStars(levelKey(grade, 'adventure', 1), st)
         actions.addXp(levelBonus(st))
+        trackEvent('adventure_complete', { grade, stars: st, mistakes: r.mistakes, collected: starsRef.current, seconds: secondsSince(startedAt.current) })
         setTimeout(() => {
           play('done')
           say('cheer', t.adv.doneText)
@@ -173,6 +181,8 @@ export default function Adventure({ grade }: { grade: GradeNo }) {
     amb.current.setEnabled(sound)
     setPhase('play')
     say('idle', t.coach.start[0])
+    startedAt.current = performance.now()
+    trackEvent('adventure_start', { grade })
   }
 
   const retry = () => {

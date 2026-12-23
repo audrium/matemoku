@@ -6,6 +6,7 @@ import { GradePage } from './pages/GradePage'
 import { Home } from './pages/Home'
 import { Play } from './pages/Play'
 import { TopicMap } from './pages/TopicMap'
+import { trackPage } from './analytics'
 import { useRoute } from './router'
 import { useStore } from './storage/store'
 
@@ -20,6 +21,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
+  useEffect(trackPage, [route])
 
   const adv = route.match(/^g\/(\d)\/adventure$/)
   if (adv && isGrade(Number(adv[1])))

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { secondsSince, trackEvent } from '../analytics'
 import { play } from '../audio/sfx'
 import { Fox, type Mood } from '../components/Fox'
 import { MathText } from '../components/MathText'
@@ -22,6 +23,11 @@ export function Play({ grade, topicId, level }: Props) {
   const { lang } = useStore()
   const [s, setS] = useState<Session>(() => start(generate(grade, topicId, level, lang)))
   const continueRef = useRef<HTMLButtonElement>(null)
+  const startedAt = useRef(performance.now())
+  const level_ = { grade, topic: topicId, level }
+  useEffect(() => {
+    trackEvent('level_start', { grade, topic: topicId, level })
+  }, [grade, topicId, level])
   const p = s.problem
 
   // switching language mid-level: re-ask the current exercise in the new language
@@ -38,7 +44,10 @@ export function Play({ grade, topicId, level }: Props) {
       if (r === s) return
       setS(r)
       if (r.phase === 'wrong') play('wrong')
-      if (r.phase === 'failed') play('failed')
+      if (r.phase === 'failed') {
+        play('failed')
+        trackEvent('level_failed', { ...level_, solved: r.solved, seconds: secondsSince(startedAt.current) })
+      }
       if (r.gainedXp) actions.addXp(r.gainedXp)
       if (r.phase === 'correct') {
         play('correct')
@@ -49,6 +58,7 @@ export function Play({ grade, topicId, level }: Props) {
         actions.saveStars(levelKey(grade, topicId, level), st)
         actions.addXp(levelBonus(st))
         play('done')
+        trackEvent('level_complete', { ...level_, stars: st, mistakes: r.mistakes, seconds: secondsSince(startedAt.current) })
       }
     },
     [s, grade, topicId, level],
@@ -80,7 +90,10 @@ export function Play({ grade, topicId, level }: Props) {
   }, [choose, advance, p.choices.length, s.phase])
 
   const quit = () => {
-    if (s.solved === 0 || s.phase === 'done' || s.phase === 'failed' || confirm(t.ui.quitConfirm)) navigate(paths.topic(grade, topicId))
+    if (s.solved === 0 || s.phase === 'done' || s.phase === 'failed' || confirm(t.ui.quitConfirm)) {
+      if (s.phase !== 'done' && s.phase !== 'failed') trackEvent('level_quit', { ...level_, solved: s.solved, seconds: secondsSince(startedAt.current) })
+      navigate(paths.topic(grade, topicId))
+    }
   }
 
   // coach line stays stable for the current exercise
@@ -184,7 +197,19 @@ export function Play({ grade, topicId, level }: Props) {
         </div>
       </section>
 
-      {(s.phase === 'done' || s.phase === 'failed') && <Result s={s} grade={grade} topicId={topicId} level={level} onRestart={() => setS(start(generate(grade, topicId, level, lang)))} />}
+      {(s.phase === 'done' || s.phase === 'failed') && (
+        <Result
+          s={s}
+          grade={grade}
+          topicId={topicId}
+          level={level}
+          onRestart={() => {
+            startedAt.current = performance.now()
+            trackEvent('level_start', { grade, topic: topicId, level })
+            setS(start(generate(grade, topicId, level, lang)))
+          }}
+        />
+      )}
     </div>
   )
 }

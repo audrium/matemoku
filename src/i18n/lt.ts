@@ -92,7 +92,7 @@ export const lt = {
     treasure: 'Temos lobis',
     resetProgress: 'Ištrinti pažangą',
     resetConfirm: 'Ištrinti visą pažangą šioje naršyklėje?',
-    footer: 'MateMoku – matematika moku! Pažanga saugoma tik šioje naršyklėje.',
+    footer: 'MateMoku – matematika moku! Pažanga saugoma tik šioje naršyklėje. Lankomumą skaičiuojame anonimiškai, be slapukų.',
   },
   coach: {
     start: ['Pasirink teisingą atsakymą!', 'Pirmyn, tu gali!', 'Pažiūrėkime, ką moki!'],
