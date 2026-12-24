@@ -1,3 +1,4 @@
+import { AREAS } from '../adventure/areas'
 import { levelKey } from '../storage/store'
 import { GRADES, LEVELS } from './curriculum'
 import type { GradeNo } from './types'
@@ -25,3 +26,8 @@ export function gradeProgress(all: Record<string, number>, grade: GradeNo) {
   const topics = GRADES[grade].map((t) => topicProgress(all, grade, t.id))
   return { starSum: topics.reduce((a, p) => a + p.starSum, 0), maxStars: topics.length * LEVELS * 3 }
 }
+
+export const AREA_COUNT = AREAS.length
+
+/** 3D adventure areas unlock in order like levels; stars are stored under `<grade>/adventure/<area>`. */
+export const areaUnlocked = (all: Record<string, number>, grade: GradeNo, area: number) => area === 1 || (all[levelKey(grade, 'adventure', area - 1)] ?? 0) > 0

@@ -1,8 +1,10 @@
 /**
- * Synthesized ambience for the 3D valley: wind, birds, a stream and a gentle pentatonic tune.
+ * Synthesized ambience for the 3D areas: wind, birds or gulls, a stream or waves and a gentle pentatonic tune.
  * shortcut: procedural audio only; swap in recorded CC0 tracks if richer music is wanted.
  */
-export function createAmbience() {
+export type AmbienceKind = 'valley' | 'winter' | 'seaside' | 'castle'
+
+export function createAmbience(kind: AmbienceKind = 'valley') {
   const ctx = new AudioContext()
   const master = ctx.createGain()
   master.gain.value = 0
@@ -33,8 +35,20 @@ export function createAmbience() {
     return g
   }
 
-  const wind = loopNoise('lowpass', 500, 0.35)
+  const winter = kind === 'winter'
+  const wind = loopNoise('lowpass', winter ? 700 : 500, winter ? 0.5 : 0.35)
+  // a frozen river makes no sound
   const stream = loopNoise('bandpass', 1400, 0)
+  if (kind === 'seaside') {
+    // surf: low noise swelling slowly like waves on a beach
+    const surf = loopNoise('lowpass', 380, 0.25)
+    const swell = ctx.createOscillator()
+    const depth = ctx.createGain()
+    swell.frequency.value = 0.11
+    depth.gain.value = 0.22
+    swell.connect(depth).connect(surf.gain)
+    swell.start()
+  }
 
   // slow gusts
   const lfo = ctx.createOscillator()
@@ -59,6 +73,28 @@ export function createAmbience() {
     o.connect(g).connect(out)
     o.start(at)
     o.stop(at + dur + 0.1)
+  }
+
+  /** a seagull: a falling, slightly rough cry */
+  function gull() {
+    const t = ctx.currentTime
+    for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) {
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      const at = t + i * 0.28
+      o.type = 'sawtooth'
+      o.frequency.setValueAtTime(1500, at)
+      o.frequency.exponentialRampToValueAtTime(800, at + 0.22)
+      const f = ctx.createBiquadFilter()
+      f.type = 'bandpass'
+      f.frequency.value = 1300
+      g.gain.setValueAtTime(0.0001, at)
+      g.gain.exponentialRampToValueAtTime(0.03, at + 0.03)
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25)
+      o.connect(f).connect(g).connect(master)
+      o.start(at)
+      o.stop(at + 0.3)
+    }
   }
 
   function chirp() {
@@ -106,18 +142,19 @@ export function createAmbience() {
       ctx.resume()
       master.gain.setTargetAtTime(0.6, ctx.currentTime, 1)
       timers.push(window.setInterval(tick, 480))
+      const call = kind === 'seaside' ? gull : kind === 'winter' ? null : chirp
       const birds = () => {
-        chirp()
-        timers.push(window.setTimeout(birds, 2500 + Math.random() * 6000))
+        call?.()
+        timers.push(window.setTimeout(birds, (kind === 'seaside' ? 5000 : 2500) + Math.random() * 6000))
       }
-      birds()
+      if (call) birds()
     },
     setEnabled(on: boolean) {
       master.gain.setTargetAtTime(on ? 0.6 : 0, ctx.currentTime, 0.3)
     },
     /** 0..1: how close the fox is to the river */
     setRiver(near: number) {
-      stream.gain.setTargetAtTime(near * 0.5, ctx.currentTime, 0.4)
+      stream.gain.setTargetAtTime(winter ? 0 : near * 0.5, ctx.currentTime, 0.4)
     },
     stop() {
       timers.forEach((id) => (clearInterval(id), clearTimeout(id)))

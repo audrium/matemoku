@@ -54,4 +54,12 @@ export function numeric(
   return choice({ ...o, answer: o.fmt(o.answer), wrong: wrongNumbers(o.answer, o.likely, o.min).map((x) => o.fmt(x)) })
 }
 
+/** Multiple choice with picture answers; `label`s must be unique (they identify the choices). */
+export function pictureChoice(o: Base & { answer: { label: string; v: Visual }; wrong: { label: string; v: Visual }[] }): Problem {
+  const seen = new Set([o.answer.label])
+  const wrong = o.wrong.filter((w) => !seen.has(w.label) && seen.add(w.label)).slice(0, 3)
+  const all = shuffle([o.answer, ...wrong])
+  return { prompt: o.prompt, expr: o.expr, visual: o.visual, hint: o.hint, choices: all.map((x) => x.label), pictures: all.map((x) => x.v), answer: all.indexOf(o.answer) }
+}
+
 export const digitsOf = (x: number) => String(x).split('').reverse().map(Number)

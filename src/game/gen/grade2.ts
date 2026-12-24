@@ -13,6 +13,10 @@ import {
   subProblem,
 } from './shared'
 import { mixOf, wordAddSub, wordMulDiv } from './word'
+import { clock2 } from './time'
+import { measure2 } from './measure'
+import { shapes2 } from './geometry'
+import { charts2 } from './data'
 
 const numbers1000: Topic['gen'] = (level, c) => {
   const { n, t } = c
@@ -245,5 +249,9 @@ export const grade2: Topic[] = [
   { id: 'money2', icon: '💶', gen: money2 },
   { id: 'seq2', icon: '🐾', gen: seq2 },
   { id: 'word2', icon: '📖', gen: (level, c) => (level <= 2 ? wordAddSub(c, level === 1 ? 100 : 1000, true) : wordMulDiv(c, level === 3 ? 5 : 10)) },
+  { id: 'clock2', icon: '⏰', gen: clock2 },
+  { id: 'measure2', icon: '🌡️', gen: measure2 },
+  { id: 'shapes2', icon: '🧊', gen: shapes2 },
+  { id: 'charts2', icon: '📊', gen: charts2 },
 ]
 grade2.push({ id: 'mix', icon: '🎲', gen: mixOf(grade2) })

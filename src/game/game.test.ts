@@ -25,6 +25,9 @@ describe('generators', () => {
               expect(text, where).not.toMatch(BAD)
               // negative numbers are not in grade 1-4 curriculum
               for (const ch of p.choices) expect(ch, where).not.toMatch(/^[-−]/)
+              if (p.pictures) expect(p.pictures.length, where).toBe(p.choices.length)
+              // visuals are plain data: NaN would serialize to null
+              expect(JSON.stringify({ v: p.visual, p: p.pictures }), where).not.toMatch(/null|NaN/)
               if (!['<', '=', '>'].includes(p.choices[0]) && p.choices.length < 3 && p.choices[0] !== lt.even && p.choices[0] !== en.even)
                 throw new Error(`too few choices: ${where}`)
             }
@@ -50,6 +53,54 @@ describe('generators', () => {
             checked++
           }
     expect(checked).toBeGreaterThan(500)
+  })
+})
+
+describe('measurement and data visuals match the answer', () => {
+  const each = (grade: GradeNo, topic: string, f: (p: Problem) => void) => {
+    for (let level = 1; level <= LEVELS; level++) for (let i = 0; i < 200; i++) f(generate(grade, topic, level, 'en'))
+  }
+
+  it('clock readings', () => {
+    let checked = 0
+    for (const [g, id] of [[1, 'clock1'], [2, 'clock2']] as const)
+      each(g, id, (p) => {
+        if (p.visual?.kind !== 'clock' || p.prompt !== en.time.whatTime) return
+        const v = p.visual
+        const want = p.choices[p.answer].includes(':') ? `${v.h}:${String(v.m).padStart(2, '0')}` : en.time.hours(v.h)
+        expect(p.choices[p.answer]).toBe(want)
+        checked++
+      })
+    expect(checked).toBeGreaterThan(200)
+  })
+
+  it('picture clocks: the right picture shows the asked hour', () => {
+    each(1, 'clock1', (p) => {
+      if (!p.pictures || p.expr) return
+      const v = p.pictures[p.answer]
+      expect(p.prompt).toBe(en.time.whichClock(en.time.hours(v.kind === 'clock' ? v.h : -1)))
+    })
+  })
+
+  it('ruler length = pencil end - start', () => {
+    each(1, 'length1', (p) => {
+      if (p.visual?.kind !== 'ruler') return
+      expect(p.choices[p.answer]).toBe(`${(p.visual.to - p.visual.from) / 10} cm`)
+    })
+  })
+
+  it('bar and picture chart readings', () => {
+    let checked = 0
+    for (const [g, id] of [[1, 'charts1'], [2, 'charts2'], [3, 'charts3']] as const)
+      each(g, id, (p) => {
+        const v = p.visual
+        const m = p.prompt.match(/How many children chose (\S+)\?$/u)
+        if (v?.kind !== 'chart' || !m) return
+        expect(Number(p.choices[p.answer])).toBe(v.values[v.labels.indexOf(m[1])])
+        if (v.type === 'picto') expect(v.values.every((x) => x % v.step === 0)).toBe(true)
+        checked++
+      })
+    expect(checked).toBeGreaterThan(300)
   })
 })
 

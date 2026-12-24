@@ -1,4 +1,7 @@
 import type { Visual } from '../game/types'
+import { ChartView } from './ChartView'
+import { GeoView } from './GeoView'
+import { Balance, Clock, Ruler, Thermo } from './Instruments'
 
 export function VisualView({ v }: { v: Visual }) {
   switch (v.kind) {
@@ -10,6 +13,18 @@ export function VisualView({ v }: { v: Visual }) {
       return <Fraction v={v} />
     case 'coins':
       return <Coins values={v.values} />
+    case 'clock':
+      return <Clock v={v} />
+    case 'ruler':
+      return <Ruler v={v} />
+    case 'balance':
+      return <Balance v={v} />
+    case 'thermo':
+      return <Thermo v={v} />
+    case 'chart':
+      return <ChartView v={v} />
+    case 'geo':
+      return <GeoView v={v} />
   }
 }
 
@@ -24,7 +39,7 @@ function Objects({ v }: { v: Extract<Visual, { kind: 'objects' }> }) {
         <div className="obj-group" key={gi}>
           {g.map((i) => (
             <span key={i} className={`obj${i >= crossedFrom ? ' crossed' : ''}`} style={{ animationDelay: `${i * 30}ms` }}>
-              <span className="obj-e">{v.emoji}</span>
+              <span className="obj-e">{v.items?.[i] ?? v.emoji}</span>
             </span>
           ))}
         </div>

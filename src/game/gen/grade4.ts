@@ -16,6 +16,9 @@ import {
 } from './shared'
 import { equation, fr, remainderProblem } from './grade3'
 import { mixOf, wordMulti } from './word'
+import { speed4, area4 } from './measure'
+import { triangles4 } from './geometry'
+import { charts4 } from './data'
 
 const numbersM: Topic['gen'] = (level, c) => {
   const { n, t } = c
@@ -300,5 +303,9 @@ export const grade4: Topic[] = [
   { id: 'equations4', icon: '⚖️', gen: (level, c) => equation(c, level, true) },
   { id: 'seq4', icon: '🐾', gen: seq4 },
   { id: 'word4', icon: '📖', gen: (_level, c) => wordMulti(c, true) },
+  { id: 'speed4', icon: '🚲', gen: speed4 },
+  { id: 'area4', icon: '🟩', gen: area4 },
+  { id: 'triangles4', icon: '🧭', gen: triangles4 },
+  { id: 'charts4', icon: '📈', gen: charts4 },
 ]
 grade4.push({ id: 'mix', icon: '🎲', gen: mixOf(grade4) })

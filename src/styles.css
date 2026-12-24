@@ -438,6 +438,56 @@ h2 {
   background: #fff8;
 }
 
+.topic-card.adventure-card {
+  cursor: default;
+}
+
+.adv-areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.adv-area {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border: 2px solid #fff8;
+  border-radius: 14px;
+  background: #ffffff2e;
+  color: #fff;
+  font: inherit;
+  text-shadow: 0 2px 4px #0006;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.adv-area:hover:not(:disabled) {
+  background: #ffffff55;
+  transform: translateY(-2px);
+}
+
+.adv-area:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.adv-area-icon {
+  font-size: 1.6rem;
+}
+
+.adv-area-name {
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.adv-area-stars {
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+
 .badge-3d {
   display: inline-block;
   padding: 0 8px;
@@ -1159,6 +1209,154 @@ h2 {
   font-weight: 700;
   fill: var(--ink);
 }
+
+/* picture choices */
+
+.choice.pic {
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  min-height: 120px;
+}
+
+.choice.pic svg {
+  width: 100%;
+  max-width: 150px;
+  height: auto;
+  max-height: 130px;
+}
+
+.choice.pic .clock {
+  max-width: 120px;
+}
+
+.choice.pic.wrong {
+  text-decoration: none;
+}
+
+.choice.pic.wrong svg {
+  opacity: 0.4;
+}
+
+.visual svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* clock */
+
+.clock { width: 190px; }
+.clock-rim { fill: var(--orange); }
+.clock-face { fill: #fff; }
+.clock-tick { stroke: var(--ink); stroke-width: 1.2; }
+.clock-tick.big { stroke-width: 3; }
+.clock-num { font: 800 19px 'Baloo 2', sans-serif; fill: var(--ink); text-anchor: middle; }
+.clock-hour { stroke: var(--ink); stroke-width: 8; stroke-linecap: round; }
+.clock-min { stroke: var(--teal); stroke-width: 4.5; stroke-linecap: round; }
+.clock-pin { fill: var(--ink); }
+
+/* ruler */
+
+.ruler-body { fill: #fbe7a8; stroke: #c9a24a; stroke-width: 1.5; }
+.ruler-tick { stroke: var(--ink); stroke-width: 1.2; }
+.ruler-num { font: 700 13px 'Baloo 2', sans-serif; fill: var(--ink); text-anchor: middle; }
+.ruler-guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.pencil-eraser { fill: #f29bb0; }
+.pencil-body { fill: var(--g2); }
+.pencil-wood { fill: #f3d2a2; }
+.pencil-lead { fill: var(--ink); }
+
+/* balance */
+
+.balance { width: 380px; }
+.bal-stand { fill: #8a6a52; }
+.bal-beam { stroke: #8a6a52; stroke-width: 7; stroke-linecap: round; }
+.bal-string { stroke: var(--muted); stroke-width: 1.5; }
+.bal-pan { fill: #e0c9a6; stroke: #8a6a52; stroke-width: 2; }
+.bal-emoji { font-size: 32px; text-anchor: middle; }
+.bal-weight { fill: #6b7280; }
+.bal-label { font: 800 11px 'Baloo 2', sans-serif; fill: #fff; text-anchor: middle; }
+
+/* thermometer */
+
+.thermo { width: 120px; }
+.thermo-tube { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.thermo-bulb { fill: var(--red); stroke: var(--ink); stroke-width: 2; }
+.thermo-liquid { fill: var(--red); }
+.thermo-tick { stroke: var(--ink); stroke-width: 1.2; }
+.thermo-num { font: 700 14px 'Baloo 2', sans-serif; fill: var(--ink); }
+
+/* charts */
+
+.picto {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+}
+
+.picto-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+
+.picto-label {
+  font-size: 1.8rem;
+  width: 44px;
+  padding-right: 8px;
+  border-right: 2px solid var(--line);
+}
+
+.picto-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 1.4rem;
+}
+
+.picto-legend {
+  margin-top: 4px;
+  font-size: 1.3rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-axis { stroke: var(--ink); stroke-width: 2; }
+.chart-num { font: 700 12px 'Baloo 2', sans-serif; fill: var(--ink); text-anchor: end; }
+.chart-label { font-size: 24px; text-anchor: middle; }
+.chart-day { font: 800 14px 'Baloo 2', sans-serif; fill: var(--ink); text-anchor: middle; }
+.chart-bar { stroke: var(--ink); stroke-width: 1.5; }
+.chart-line { fill: none; stroke: var(--teal); stroke-width: 3; stroke-linejoin: round; }
+.chart-dot { fill: var(--orange); stroke: var(--ink); stroke-width: 1.5; }
+.pie-chart { width: 210px; }
+.pie-sector { stroke: none; }
+.pie-part { stroke: #fff; stroke-width: 1.5; }
+.pie-rim { fill: none; stroke: var(--ink); stroke-width: 2; }
+.pie-label { font-size: 22px; text-anchor: middle; }
+.spinner-arrow { fill: var(--ink); }
+
+/* geometry */
+
+.geo-path { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.geo-path.thin { stroke-width: 1.5; }
+.geo-path.dash { stroke-dasharray: 6 5; }
+.geo-path.f-a { fill: var(--orange); fill-opacity: 0.85; }
+.geo-path.f-b { fill: var(--g2); fill-opacity: 0.85; }
+.geo-path.f-c { fill: var(--g1); fill-opacity: 0.85; }
+.geo-path.f-d { fill: var(--g3); fill-opacity: 0.85; }
+.geo-path.f-soft { fill: #fff3e0; }
+.geo-arrow { fill: var(--ink); }
+.geo-dot { fill: var(--ink); }
+.geo-text { font: 800 14px 'Baloo 2', sans-serif; fill: var(--ink); text-anchor: middle; }
+.geo-cell { fill: #fff; stroke: #d9c8b4; stroke-width: 1; }
+.geo-cell.on { fill: var(--g2); fill-opacity: 0.75; }
+.geo-axis { font: 700 12px 'Baloo 2', sans-serif; fill: var(--muted); text-anchor: middle; }
+.geo-axis-line { stroke: var(--ink); stroke-width: 2; }
 
 /* animations */
 

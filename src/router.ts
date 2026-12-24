@@ -18,4 +18,5 @@ export const paths = {
   grade: (g: number) => `g/${g}`,
   topic: (g: number, t: string) => `g/${g}/t/${t}`,
   play: (g: number, t: string, l: number) => `g/${g}/t/${t}/l/${l}`,
+  adventure: (g: number, area: number) => `g/${g}/adventure/${area}`,
 }

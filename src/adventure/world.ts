@@ -4,10 +4,9 @@
  * Coordinates: y up, the trail runs roughly along +z.
  */
 import { CatmullRomCurve3, Vector3 } from 'three'
+import { AREAS, modeOf, type Area, type ObstacleKind, type ObstacleMode } from './areas'
 
-export type ObstacleKind = 'gate' | 'log' | 'rock' | 'vines' | 'bridge' | 'chest'
-/** pads: answers are stones on the ground to step on; popup: a question panel */
-export type ObstacleMode = 'pads' | 'popup'
+export type { ObstacleKind, ObstacleMode }
 
 export interface Obstacle {
   index: number
@@ -19,9 +18,6 @@ export interface Obstacle {
   /** unit direction of the trail at the obstacle (xz) */
   dir: Vector3
 }
-
-export const KINDS: ObstacleKind[] = ['gate', 'log', 'rock', 'vines', 'bridge', 'log', 'gate', 'vines', 'rock', 'chest']
-export const PAD_KINDS: ObstacleKind[] = ['log', 'vines']
 
 export const CORRIDOR = 8 // half-width the fox may stray from the trail
 export const RIVER_HALF = 4.5 // river half-width
@@ -118,21 +114,34 @@ function pointAt(pl: Polyline, s: number) {
 
 // ---------- the world ----------
 
-const TRAIL_POINTS: [number, number][] = [
-  [0, -10], [0, 20], [12, 50], [-12, 85], [-4, 120], [24, 152], [30, 192], [8, 232],
-  [-22, 266], [-20, 306], [8, 342], [16, 382], [2, 420], [0, 445],
-]
+/** how close the fox may come to an obstacle before it blocks (fork arches stand 4 m before it) */
+export const stopDistance = (o: Pick<Obstacle, 'kind' | 'mode'>) =>
+  o.kind === 'bridge' ? 8.5 : o.mode === 'boss' ? 7 : o.mode === 'fork' ? 4.6 : o.mode === 'pads' ? 2 : 3
 
-export function createWorld() {
-  const curve = new CatmullRomCurve3(TRAIL_POINTS.map(([x, z]) => new Vector3(x, 0, z)), false, 'centripetal')
+/** fork archways: distance of the arch line before the obstacle, and the gap between arch centres */
+export const ARCH_BACK = 4
+export const ARCH_GAP = 3.6
+/** sideways offset of arch i of n along `side` = (-dir.z, 0, dir.x).
+ *  Careful: in the obstacle's own rotated frame (rotation.y = yaw(dir)) that side is local -x. */
+export const archSlot = (i: number, n: number) => (i - (n - 1) / 2) * ARCH_GAP
+
+/** rotation.y that turns a model's +Z towards `dir` */
+export const yaw = (dir: Vector3) => Math.atan2(dir.x, dir.z)
+
+/** sea level shore line for areas with an open sea: land on +x, sea beyond x < SHORE_X */
+const SHORE_X = -70
+
+export function createWorld(area: Area = AREAS[0]) {
+  const curve = new CatmullRomCurve3(area.trail.map(([x, z]) => new Vector3(x, 0, z)), false, 'centripetal')
   const trail = polyline(curve.getSpacedPoints(500))
   const L = trail.length
+  const kinds = area.kinds
 
   // obstacles spaced evenly; the bridge sits where the river crosses
-  const obstacles: Obstacle[] = KINDS.map((kind, i) => {
-    const s = 24 + i * ((L - 70) / (KINDS.length - 1))
+  const obstacles: Obstacle[] = kinds.map((kind, i) => {
+    const s = 24 + i * ((L - 70) / (kinds.length - 1))
     const { p, dir } = pointAt(trail, s)
-    return { index: i, kind, mode: PAD_KINDS.includes(kind) ? 'pads' : 'popup', s, pos: p, dir }
+    return { index: i, kind, mode: modeOf(kind), s, pos: p, dir }
   })
 
   // river: a wavy line crossing the trail at the bridge, perpendicular to the trail
@@ -155,8 +164,16 @@ export function createWorld() {
     const land = gentle * (0.35 + 0.65 * smoothstep(3, 20, dTrail)) + hills
     const banks = smoothstep(RIVER_HALF, RIVER_HALF + 16, dRiver)
     const channel = 1 - smoothstep(RIVER_HALF * 0.5, RIVER_HALF + 1.5, dRiver)
-    return land * banks - 2.4 * channel
+    // the trail runs on a low embankment so it stays well above any water
+    const h = (land + 0.7 * (1 - smoothstep(5, 14, dTrail))) * banks - 2.4 * channel
+    if (!area.theme.sea) return h
+    // beach sloping into the sea
+    const shore = smoothstep(SHORE_X - 35, SHORE_X + 10, x + Math.sin(z * 0.02) * 12)
+    return h * shore - 5 * (1 - shore)
   }
+
+  /** 1 on the beach next to the sea, 0 inland (always 0 without a sea) */
+  const beachAt = (x: number, z: number) => (area.theme.sea ? 1 - smoothstep(SHORE_X + 5, SHORE_X + 45, x + Math.sin(z * 0.02) * 12) : 0)
 
   /** height the fox stands on (bridge deck over the river once it is built) */
   function groundAt(x: number, z: number, bridgeBuilt: boolean) {
@@ -172,23 +189,53 @@ export function createWorld() {
 
   const at = (s: number) => pointAt(trail, s)
 
-  /** answer stones in front of a pads obstacle, spread across the trail */
-  function padPositions(o: Obstacle, count: number) {
+  /** `count` points spread across the trail, `back` metres before the obstacle, `gap` apart */
+  function spread(o: Obstacle, count: number, back: number, gap: number) {
     const side = new Vector3(-o.dir.z, 0, o.dir.x)
-    const base = at(o.s - 7).p
-    return Array.from({ length: count }, (_, i) => base.clone().addScaledVector(side, (i - (count - 1) / 2) * 2.8))
+    const base = at(o.s - back).p
+    return Array.from({ length: count }, (_, i) => base.clone().addScaledVector(side, (i - (count - 1) / 2) * gap))
+  }
+  /** answer stones in front of a pads/order obstacle */
+  const padPositions = (o: Obstacle, count: number) => spread(o, count, 7, 2.8)
+  /** centre of the arch line: straight back from the obstacle, exactly where the wall model stands */
+  const archBase = (o: Obstacle) => o.pos.clone().addScaledVector(o.dir, -ARCH_BACK)
+  /** archway centres of a fork obstacle */
+  const archPositions = (o: Obstacle, count: number) => {
+    const side = new Vector3(-o.dir.z, 0, o.dir.x)
+    return Array.from({ length: count }, (_, i) => archBase(o).addScaledVector(side, archSlot(i, count)))
+  }
+  /** position relative to the arch line centre: `off` sideways (positive = towards +side), `along` forwards.
+   *  Straight-line coordinates, not trail distance: on a curve the outer arches sit at a different trail s. */
+  function archOffset(o: Obstacle, x: number, z: number) {
+    const base = archBase(o)
+    return (x - base.x) * -o.dir.z + (z - base.z) * o.dir.x
+  }
+  function archAlong(o: Obstacle, x: number, z: number) {
+    const base = archBase(o)
+    return (x - base.x) * o.dir.x + (z - base.z) * o.dir.z
   }
 
-  // collectible stars along the trail, kept away from obstacles
+  /** items to pick up before a collect obstacle (more than any answer needs): two lanes along the trail
+   *  edges, so the middle stays a free runway to the basket and neighbours are ~4 m apart */
+  const ITEMS = 12
+  const itemPositions = (o: Obstacle) => {
+    const r = rng(1000 + o.index)
+    return Array.from({ length: ITEMS }, (_, i) => {
+      const { p, dir } = at(o.s - 30 + (i / (ITEMS - 1)) * 24)
+      return p.addScaledVector(new Vector3(-dir.z, 0, dir.x), (i % 2 ? 1 : -1) * 4.4 + (r() - 0.5) * 0.6)
+    })
+  }
+
+  // collectible stars along the trail, kept away from obstacles (collect areas need more room)
   const stars: Vector3[] = []
   for (let s = 14; s < L - 20; s += 8) {
-    if (obstacles.some((o) => s > o.s - 18 && s < o.s + 4)) continue
+    if (obstacles.some((o) => s > o.s - (o.mode === 'collect' ? 34 : 18) && s < o.s + 4)) continue
     const { p, dir } = at(s)
     const side = new Vector3(-dir.z, 0, dir.x)
     stars.push(p.addScaledVector(side, Math.sin(s * 0.15) * 3.5))
   }
 
-  return { trail, river, length: L, obstacles, trailAt, riverDist, heightAt, groundAt, corridorAt, at, padPositions, stars, bridge }
+  return { area, beachAt, trail, river, length: L, obstacles, trailAt, riverDist, heightAt, groundAt, corridorAt, at, padPositions, archPositions, archOffset, archAlong, itemPositions, stars, bridge }
 }
 
 export type World = ReturnType<typeof createWorld>

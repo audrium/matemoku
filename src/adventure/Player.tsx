@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import { BackSide, DirectionalLight, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Plane, Raycaster, Vector2, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { toon } from './materials'
-import type { World } from './world'
+import { ARCH_GAP, archSlot, stopDistance, type World } from './world'
 
 export type Mood = 'normal' | 'happy' | 'sad'
 
@@ -15,9 +15,14 @@ export interface Game {
   /** obstacle being worked on (= obstacles solved) */
   current: number
   bridgeBuilt: boolean
+  /** answers on the ground (stones or arches) for the current obstacle; 0 = none */
   padsCount: number
+  /** stones/arches that do nothing when touched (wrong picks) */
   wrongPads: number[]
   collected: Set<number>
+  /** collect obstacle: items picked up so far; `canCarry` = the collect question is open */
+  carried: Set<number>
+  canCarry: boolean
   /** seconds of knock-back left after stepping on a wrong stone */
   knock: number
   mood: Mood
@@ -28,21 +33,40 @@ export interface Game {
 }
 
 export interface GameEvents {
+  /** reached a popup or boss obstacle */
   onPopup: (index: number) => void
+  /** entered/left the area before a stones/arches obstacle (shows the question card) */
   onPadZone: (inside: boolean) => void
+  /** stepped on a stone or ran through an arch */
   onPad: (choice: number) => void
+  /** reached the basket of a collect obstacle */
+  onArrive: (index: number) => void
+  onItem: (index: number) => void
   onStar: (index: number) => void
 }
 
-export const newGame = (): Game => ({ frozen: true, current: 0, bridgeBuilt: false, padsCount: 0, wrongPads: [], collected: new Set(), knock: 0, mood: 'normal', hop: 0, pos: new Vector3(), s: 0 })
+export const newGame = (): Game => ({
+  frozen: true,
+  current: 0,
+  bridgeBuilt: false,
+  padsCount: 0,
+  wrongPads: [],
+  collected: new Set(),
+  carried: new Set(),
+  canCarry: false,
+  knock: 0,
+  mood: 'normal',
+  hop: 0,
+  pos: new Vector3(),
+  s: 0,
+})
 
 const RUN = 7.5
 const TURN = 2.6
 const SCALE = 0.5
 const OUTLINED = /^(torso|skull|cheek|snout|earFur|armFur|legFur|foot|paw|tailFur|tailTip)/
 
-/** how close the fox may come to an obstacle before it blocks */
-export const stopDistance = (kind: string, mode: string) => (kind === 'bridge' ? 8.5 : mode === 'pads' ? 2 : 3)
+const ARCH_HALF = 1.0 // how far off an arch centre the fox may be and still fit through
 
 const damp = (cur: number, target: number, k: number, dt: number) => cur + (target - cur) * (1 - Math.exp(-k * dt))
 const angleDamp = (cur: number, target: number, k: number, dt: number) => {
@@ -113,7 +137,7 @@ export function Player({ world, game, events }: { world: World; game: MutableRef
     }
   }, [gl])
 
-  const st = useRef({ heading: 0, speed: 0, phase: 0, lastPopup: -1, inPads: false, lastPad: -1, y: 0, init: false })
+  const st = useRef({ heading: 0, speed: 0, phase: 0, lastPopup: -1, inPads: false, lastPad: -1, arrived: false, y: 0, init: false })
   const tmp = useMemo(() => ({ ray: new Raycaster(), plane: new Plane(new Vector3(0, 1, 0), 0), hit: new Vector3(), v2: new Vector2(), camTarget: new Vector3(), look: new Vector3() }), [])
 
   useFrame((state, rawDt) => {
@@ -154,6 +178,10 @@ export function Player({ world, game, events }: { world: World; game: MutableRef
       }
     }
     s.heading += turn * TURN * dt
+    // while a question panel is open, turn to face the obstacle (keeps the boss in view)
+    const ob = world.obstacles[g.current]
+    if (g.frozen && ob && (ob.mode === 'popup' || ob.mode === 'boss') && ob.pos.distanceTo(pos) < 16)
+      s.heading = angleDamp(s.heading, Math.atan2(ob.pos.x - pos.x, ob.pos.z - pos.z), 3, dt)
     s.speed = damp(s.speed, forward * RUN, forward ? 6 : 10, dt)
 
     const o = world.obstacles[g.current]
@@ -176,8 +204,16 @@ export function Player({ world, game, events }: { world: World; game: MutableRef
       pos.z = p.z + away.z * corridor
     }
     // --- obstacles block until solved; trail ends
+    // fork: the wall stops the fox except inside an open archway, where it may step into the arch
+    let arch = -1
+    if (o?.mode === 'fork' && g.padsCount) {
+      const n = g.padsCount
+      const off = world.archOffset(o, pos.x, pos.z)
+      const i = Math.round(off / ARCH_GAP + (n - 1) / 2)
+      if (i >= 0 && i < n && Math.abs(off - archSlot(i, n)) < ARCH_HALF && !g.wrongPads.includes(i)) arch = i
+    }
     if (o) {
-      const lim = o.s - stopDistance(o.kind, o.mode)
+      const lim = o.s - stopDistance(o) + (arch >= 0 ? 0.8 : 0)
       if (t.s > lim) pos.addScaledVector(o.dir, -(t.s - lim))
     }
     t = world.trailAt(pos.x, pos.z)
@@ -190,22 +226,42 @@ export function Player({ world, game, events }: { world: World; game: MutableRef
 
     // --- events
     if (o && !g.frozen) {
-      if (o.mode === 'popup' && t.s > o.s - stopDistance(o.kind, o.mode) - 1.5 && s.lastPopup !== o.index) {
+      const stop = o.s - stopDistance(o)
+      if ((o.mode === 'popup' || o.mode === 'boss') && t.s > stop - 1.5 && s.lastPopup !== o.index) {
         s.lastPopup = o.index
         events.onPopup(o.index)
       }
-      if (o.mode === 'pads') {
-        const inside = t.s > o.s - 26
+      if (o.mode === 'pads' || o.mode === 'fork' || o.mode === 'collect') {
+        const inside = t.s > o.s - (o.mode === 'collect' ? 38 : 26)
         if (inside !== s.inPads) {
           s.inPads = inside
           events.onPadZone(inside)
         }
+      }
+      if (o.mode === 'pads' || o.mode === 'fork') {
         let on = -1
-        world.padPositions(o, g.padsCount).forEach((p, i) => {
-          if ((p.x - pos.x) ** 2 + (p.z - pos.z) ** 2 < 1.25) on = i
-        })
+        if (o.mode === 'fork') {
+          if (arch >= 0 && world.archAlong(o, pos.x, pos.z) > -0.3) on = arch
+        } else
+          world.padPositions(o, g.padsCount).forEach((p, i) => {
+            if ((p.x - pos.x) ** 2 + (p.z - pos.z) ** 2 < 1.25) on = i
+          })
         if (on >= 0 && on !== s.lastPad && !g.wrongPads.includes(on) && g.knock <= 0) events.onPad(on)
         s.lastPad = on
+      }
+      if (o.mode === 'collect') {
+        if (g.canCarry && g.knock <= 0)
+          world.itemPositions(o).forEach((p, i) => {
+            if (!g.carried.has(i) && (p.x - pos.x) ** 2 + (p.z - pos.z) ** 2 < 1.6) {
+              g.carried.add(i)
+              events.onItem(i)
+            }
+          })
+        // arriving at the basket counts once; walk back a few metres to try again
+        const near = t.s > stop - 0.8
+        if (near && !s.arrived && g.knock <= 0) events.onArrive(o.index)
+        if (near) s.arrived = true
+        else if (t.s < stop - 3) s.arrived = false
       }
     }
     if (!o && s.inPads) {
@@ -278,7 +334,7 @@ export function Player({ world, game, events }: { world: World; game: MutableRef
 }
 
 /** Warm sun whose shadow box follows the fox. */
-export function Sun({ game }: { game: MutableRefObject<Game> }) {
+export function Sun({ game, color }: { game: MutableRefObject<Game>; color: string }) {
   const light = useRef<DirectionalLight>(null)
   const { scene } = useThree()
   useEffect(() => {
@@ -294,7 +350,7 @@ export function Sun({ game }: { game: MutableRefObject<Game> }) {
   return (
     <directionalLight
       ref={light}
-      color="#fff0d6"
+      color={color}
       intensity={2.3}
       castShadow
       shadow-mapSize={[2048, 2048]}

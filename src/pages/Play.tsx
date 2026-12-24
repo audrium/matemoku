@@ -147,9 +147,15 @@ export function Play({ grade, topicId, level }: Props) {
             const wrong = s.wrong.includes(i)
             const right = solved && i === p.answer
             return (
-              <button key={i} className={`choice${wrong ? ' wrong' : ''}${right ? ' right' : ''}`} disabled={wrong || s.phase === 'correct' || s.phase === 'done' || s.phase === 'failed'} onClick={() => choose(i)}>
+              <button
+                key={i}
+                className={`choice${p.pictures ? ' pic' : ''}${wrong ? ' wrong' : ''}${right ? ' right' : ''}`}
+                disabled={wrong || s.phase === 'correct' || s.phase === 'done' || s.phase === 'failed'}
+                onClick={() => choose(i)}
+                aria-label={p.pictures ? String(i + 1) : undefined}
+              >
                 <span className="key">{i + 1}</span>
-                <MathText text={c} />
+                {p.pictures ? <VisualView v={p.pictures[i]} /> : <MathText text={c} />}
               </button>
             )
           })}

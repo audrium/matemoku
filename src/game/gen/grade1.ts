@@ -2,6 +2,10 @@ import type { Ctx, Problem, Topic } from '../types'
 import { BOX, MINUS, chance, numeric, pick, rand } from '../util'
 import { addHint, addProblem, compareProblem, missingProblem, sequenceProblem, subProblem } from './shared'
 import { wordAddSub, mixOf } from './word'
+import { clock1 } from './time'
+import { length1, mass1 } from './measure'
+import { shapes1 } from './geometry'
+import { charts1 } from './data'
 
 const EMOJI = ['🍎', '⭐', '🐟', '🌸', '🍓', '🎈', '🐞', '🍪', '⚽', '🦋']
 
@@ -280,6 +284,11 @@ export const grade1: Topic[] = [
   { id: 'seq1', icon: '🐾', gen: seq1 },
   { id: 'money1', icon: '🪙', gen: money1 },
   { id: 'word1', icon: '📖', gen: word1 },
+  { id: 'clock1', icon: '🕐', gen: clock1 },
+  { id: 'length1', icon: '📏', gen: length1 },
+  { id: 'mass1', icon: '🍉', gen: mass1 },
+  { id: 'shapes1', icon: '🔺', gen: shapes1 },
+  { id: 'charts1', icon: '📊', gen: charts1 },
 ]
 grade1.push({ id: 'mix', icon: '🎲', gen: mixOf(grade1) })
 

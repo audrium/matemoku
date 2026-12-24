@@ -5,7 +5,9 @@ import {
   BackSide,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DoubleSide,
   Euler,
@@ -18,6 +20,7 @@ import {
   MeshLambertMaterial,
   Object3D,
   PlaneGeometry,
+  PointsMaterial,
   Quaternion,
   ShaderMaterial,
   SphereGeometry,
@@ -27,6 +30,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { toon } from './materials'
+import type { Theme } from './areas'
 import { BOUNDS, RIVER_HALF, WATER_Y, noise, rng, smoothstep, type World } from './world'
 
 const col = (hex: string) => new Color(hex)
@@ -42,7 +46,8 @@ export function Terrain({ world }: { world: World }) {
     g.translate((BOUNDS.minX + BOUNDS.maxX) / 2, 0, (BOUNDS.minZ + BOUNDS.maxZ) / 2)
     const pos = g.attributes.position as BufferAttribute
     const colors = new Float32Array(pos.count * 3)
-    const [light, mid, warm, dirt, sand, deep] = ['#9fd067', '#6cb047', '#c9dc72', '#e3c08a', '#dccf9c', '#4f9a3d'].map(col)
+    const gc = world.area.theme.ground
+    const [light, mid, warm, dirt, sand, deep] = [gc.light, gc.mid, gc.warm, gc.path, gc.bank, gc.deep].map(col)
     const c = new Color()
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i)
@@ -58,6 +63,7 @@ export function Terrain({ world }: { world: World }) {
       const edge = 1.7 + n2 * 0.9
       c.lerp(dirt, 1 - smoothstep(edge, edge + 1.2, t.d))
       c.lerp(sand, 1 - smoothstep(RIVER_HALF, RIVER_HALF + 3, dr))
+      c.lerp(sand, world.beachAt(x, z))
       colors.set([c.r, c.g, c.b], i * 3)
     }
     g.setAttribute('color', new BufferAttribute(colors, 3))
@@ -74,7 +80,7 @@ export function Terrain({ world }: { world: World }) {
 // ---------- water ----------
 
 const waterShader = {
-  uniforms: UniformsUtils.merge([UniformsLib.fog, { time: { value: 0 }, deep: { value: col('#3f9ccf') }, shallow: { value: col('#8fd6e6') } }]),
+  uniforms: UniformsUtils.merge([UniformsLib.fog, { time: { value: 0 }, deep: { value: col('#3f9ccf') }, shallow: { value: col('#8fd6e6') }, frozen: { value: 0 }, sea: { value: 0 } }]),
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     #include <fog_pars_vertex>
@@ -85,23 +91,46 @@ const waterShader = {
       #include <fog_vertex>
     }`,
   fragmentShader: /* glsl */ `
-    uniform float time; uniform vec3 deep; uniform vec3 shallow;
+    uniform float time; uniform vec3 deep; uniform vec3 shallow; uniform float frozen; uniform float sea;
     varying vec2 vUv;
     #include <fog_pars_fragment>
+    float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     void main() {
-      float across = abs(vUv.y - 0.5) * 2.0;
+      // river: uv.x along the flow, uv.y across; sea: uv = world xz / 6
+      float across = mix(abs(vUv.y - 0.5) * 2.0, 0.0, sea);
       vec3 c = mix(deep, shallow, smoothstep(0.3, 1.0, across));
-      float flow = sin(vUv.x * 1.3 - time * 1.8 + sin(vUv.y * 9.0 + time) * 1.2);
-      float sparkle = smoothstep(0.93, 1.0, flow) * (1.0 - across * 0.6);
-      c += vec3(sparkle * 0.55);
-      gl_FragColor = vec4(c, 0.92);
+      if (frozen > 0.5) {
+        // ice: still, with soft streaks and a few cracks
+        vec2 cell = floor(vUv * vec2(0.6, 3.0));
+        vec2 f = fract(vUv * vec2(0.6, 3.0));
+        float crack = smoothstep(0.035, 0.0, abs(f.x - 0.5 - (h21(cell) - 0.5) * 0.6 * f.y)) * step(0.55, h21(cell + 7.0));
+        c = mix(c, vec3(1.0), 0.15 + 0.12 * sin(vUv.x * 0.7 + vUv.y * 2.0));
+        c = mix(c, deep * 0.85, crack * 0.6);
+        gl_FragColor = vec4(c, 0.97);
+      } else {
+        vec2 q = mix(vUv, vUv * 0.5, sea);
+        float flow = sin(q.x * 1.3 - time * mix(1.8, 0.6, sea) + sin(q.y * 9.0 + time) * 1.2);
+        flow = mix(flow, max(flow, sin(q.y * 1.1 + time * 0.8 + sin(q.x * 0.7) * 1.5)), sea);
+        float sparkle = smoothstep(0.93, 1.0, flow) * (1.0 - across * 0.6);
+        c += vec3(sparkle * 0.55);
+        gl_FragColor = vec4(c, 0.92);
+      }
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`,
 }
 
+function waterMaterial(theme: Theme, sea: boolean) {
+  const m = new ShaderMaterial({ ...waterShader, uniforms: UniformsUtils.clone(waterShader.uniforms), transparent: true, fog: true })
+  m.uniforms.deep.value = col(theme.water.deep)
+  m.uniforms.shallow.value = col(theme.water.shallow)
+  m.uniforms.frozen.value = theme.water.frozen ? 1 : 0
+  m.uniforms.sea.value = sea ? 1 : 0
+  return m
+}
+
 export function Water({ world }: { world: World }) {
-  const mat = useMemo(() => new ShaderMaterial({ ...waterShader, uniforms: UniformsUtils.clone(waterShader.uniforms), transparent: true, fog: true }), [])
+  const mat = useMemo(() => waterMaterial(world.area.theme, false), [world])
   const geo = useMemo(() => {
     const pts = world.river.pts
     const verts: number[] = []
@@ -126,6 +155,28 @@ export function Water({ world }: { world: World }) {
     g.computeVertexNormals()
     return g
   }, [world])
+  useFrame((_, dt) => (mat.uniforms.time.value += dt))
+  return (
+    <>
+      <mesh geometry={geo} material={mat} />
+      {world.area.theme.sea && <Sea world={world} />}
+    </>
+  )
+}
+
+/** open sea: one big plane at water level (the terrain slopes under it) */
+function Sea({ world }: { world: World }) {
+  const mat = useMemo(() => waterMaterial(world.area.theme, true), [world])
+  const geo = useMemo(() => {
+    const g = new PlaneGeometry(1400, 1600, 1, 1)
+    g.rotateX(-Math.PI / 2)
+    g.translate(-500, WATER_Y - 0.05, 200)
+    // uv in world units / 6 like the river
+    const pos = g.attributes.position
+    const uv = g.attributes.uv
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 6, pos.getZ(i) / 6)
+    return g
+  }, [])
   useFrame((_, dt) => (mat.uniforms.time.value += dt))
   return <mesh geometry={geo} material={mat} />
 }
@@ -154,9 +205,15 @@ const skyShader = {
     }`,
 }
 
-export function Sky() {
+export function Sky({ theme }: { theme: Theme }) {
   const ref = useRef<Group>(null)
-  const mat = useMemo(() => new ShaderMaterial({ ...skyShader, side: BackSide, depthWrite: false, fog: false }), [])
+  const mat = useMemo(() => {
+    const m = new ShaderMaterial({ ...skyShader, uniforms: UniformsUtils.clone(skyShader.uniforms), side: BackSide, depthWrite: false, fog: false })
+    m.uniforms.top.value = col(theme.sky.top)
+    m.uniforms.mid.value = col(theme.sky.mid)
+    m.uniforms.horizon.value = col(theme.sky.horizon)
+    return m
+  }, [theme])
   const clouds = useMemo(() => {
     const r = rng(7)
     return Array.from({ length: 18 }, () => {
@@ -216,13 +273,14 @@ function colored(g: BufferGeometry, hex: string, topHex?: string) {
 }
 
 /** Ghibli-style trees: puffy round canopies, slim cypresses and Lithuanian birches. */
-function treeGeometries() {
+function valleyTrees(oak = false) {
   const round = () => {
     const parts = [colored(new CylinderGeometry(0.28, 0.45, 3.2, 7).translate(0, 1.6, 0), '#7a5236')]
+    const [lo, hi] = oak ? ['#3f7f35', '#86b84e'] : ['#4f9a3d', '#9ccf5c']
     const blobs: [number, number, number, number][] = [
       [0, 4.4, 0, 2.1], [1.3, 3.8, 0.4, 1.5], [-1.2, 3.9, -0.3, 1.6], [0.3, 3.6, 1.2, 1.4], [-0.2, 5.4, -0.2, 1.4], [0.4, 3.7, -1.2, 1.3],
     ]
-    for (const [x, y, z, r] of blobs) parts.push(colored(new IcosahedronGeometry(r, 2).translate(x, y, z), '#4f9a3d', '#9ccf5c'))
+    for (const [x, y, z, r] of blobs) parts.push(colored(new IcosahedronGeometry(r, 2).translate(x, y, z), lo, hi))
     return mergeGeometries(parts)!
   }
   const cypress = () =>
@@ -239,6 +297,48 @@ function treeGeometries() {
   return [round(), cypress(), birch()]
 }
 
+/** snowy firs (each tier green below, snow on top) and a snow-laden birch */
+function winterTrees() {
+  const fir = (tiers: number, width: number) => {
+    const parts = [colored(new CylinderGeometry(0.22, 0.32, 1.6, 6).translate(0, 0.8, 0), '#5e4030')]
+    for (let i = 0; i < tiers; i++) {
+      const r = width * (1 - i / (tiers + 0.6))
+      parts.push(colored(new ConeGeometry(r, 2.4, 9).translate(0, 2.2 + i * 1.35, 0), '#2f6a4f', '#f4f9fc'))
+    }
+    return mergeGeometries(parts)!
+  }
+  const birch = () => {
+    const parts = [colored(new CylinderGeometry(0.16, 0.24, 5, 7).translate(0, 2.5, 0), '#f1ece2')]
+    for (const [x, y, z, r] of [[0, 5.6, 0, 1.3], [0.9, 4.9, 0.3, 0.9], [-0.8, 5.0, -0.2, 1.0]] as const)
+      parts.push(colored(new IcosahedronGeometry(r, 1).translate(x, y, z), '#c9d9e6', '#ffffff'))
+    return mergeGeometries(parts)!
+  }
+  return [fir(4, 2.3), fir(5, 1.7), birch()]
+}
+
+/** Curonian Spit: tall bent pines with flat crowns, low dune shrubs and a few birches */
+function seasideTrees() {
+  const pine = () => {
+    const parts = [
+      colored(new CylinderGeometry(0.2, 0.32, 4, 6).translate(0, 2, 0), '#a65f3a', '#c97b4a'),
+      colored(new CylinderGeometry(0.16, 0.2, 3, 6).rotateZ(0.25).translate(-0.37, 5.4, 0), '#c97b4a'),
+    ]
+    for (const [x, y, z, r] of [[-0.8, 7, 0, 1.6], [0.6, 6.7, 0.5, 1.3], [-1.9, 6.6, -0.4, 1.1], [0, 7.4, -0.8, 1.2]] as const)
+      parts.push(colored(new IcosahedronGeometry(r, 1).scale(1.3, 0.55, 1.3).translate(x, y, z), '#2f6b3c', '#5f9a4a'))
+    return mergeGeometries(parts)!
+  }
+  const shrub = () =>
+    mergeGeometries(
+      ([[0, 0.6, 0, 1.1], [0.9, 0.5, 0.3, 0.8], [-0.8, 0.5, -0.2, 0.8]] as const).map(([x, y, z, r]) =>
+        colored(new IcosahedronGeometry(r, 1).scale(1, 0.7, 1).translate(x, y, z), '#5d8a3e', '#9cbc5c'),
+      ),
+    )!
+  return [pine(), shrub(), valleyTrees()[2]]
+}
+
+const treeGeometries = (style: Theme['trees']) =>
+  style === 'winter' ? winterTrees() : style === 'seaside' ? seasideTrees() : valleyTrees(style === 'castle')
+
 function scatter(world: World, seed: number, count: number, accept: (x: number, z: number, d: number, dr: number, r: () => number) => boolean, area = 1) {
   const r = rng(seed)
   const pts: Vector3[] = []
@@ -248,7 +348,9 @@ function scatter(world: World, seed: number, count: number, accept: (x: number, 
     const z = zMin + r() * (BOUNDS.maxZ * area - zMin)
     const t = world.trailAt(x, z)
     const dr = world.riverDist(x, z)
-    if (accept(x, z, t.d, dr, r)) pts.push(new Vector3(x, world.heightAt(x, z, t.d, dr), z))
+    if (!accept(x, z, t.d, dr, r)) continue
+    const y = world.heightAt(x, z, t.d, dr)
+    if (y > WATER_Y + 1.2) pts.push(new Vector3(x, y, z))
   }
   return pts
 }
@@ -256,7 +358,8 @@ function scatter(world: World, seed: number, count: number, accept: (x: number, 
 const tmp = new Object3D()
 
 export function Trees({ world }: { world: World }) {
-  const geos = useMemo(treeGeometries, [])
+  const style = world.area.theme.trees
+  const geos = useMemo(() => treeGeometries(style), [style])
   const mat = useMemo(() => toon('#ffffff', { vertexColors: true }), [])
   const groups = useMemo(() => {
     const all = scatter(world, 11, 420, (x, z, d, dr, r) => d > 9 && dr > RIVER_HALF + 5 && (noise(x * 0.025, z * 0.025) > 0.5 || r() < 0.12) && (d < 70 || r() < 0.5))
@@ -267,13 +370,13 @@ export function Trees({ world }: { world: World }) {
   return (
     <>
       {groups.map((pts, k) => (
-        <TreeSet key={k} geo={geos[k]} mat={mat} pts={pts} seed={k} />
+        <TreeSet key={k} geo={geos[k]} mat={mat} pts={pts} seed={k} sat={style === 'winter' ? 0.06 : 0.25} />
       ))}
     </>
   )
 }
 
-function TreeSet({ geo, mat, pts, seed }: { geo: BufferGeometry; mat: MeshLambertMaterial | ReturnType<typeof toon>; pts: Vector3[]; seed: number }) {
+function TreeSet({ geo, mat, pts, seed, sat }: { geo: BufferGeometry; mat: MeshLambertMaterial | ReturnType<typeof toon>; pts: Vector3[]; seed: number; sat: number }) {
   const ref = useRef<InstancedMesh>(null)
   const r = useMemo(() => rng(100 + seed), [seed])
   const meshRef = (m: InstancedMesh | null) => {
@@ -287,7 +390,7 @@ function TreeSet({ geo, mat, pts, seed }: { geo: BufferGeometry; mat: MeshLamber
       tmp.scale.set(s, s * (0.9 + r() * 0.25), s)
       tmp.updateMatrix()
       m.setMatrixAt(i, tmp.matrix)
-      m.setColorAt(i, new Color().setHSL(0.25 + (r() - 0.5) * 0.06, 0.25, 0.85 + r() * 0.15))
+      m.setColorAt(i, new Color().setHSL(0.25 + (r() - 0.5) * 0.06, sat, 0.85 + r() * 0.15))
     })
     m.instanceMatrix.needsUpdate = true
     m.computeBoundingSphere()
@@ -296,6 +399,7 @@ function TreeSet({ geo, mat, pts, seed }: { geo: BufferGeometry; mat: MeshLamber
 }
 
 export function Rocks({ world }: { world: World }) {
+  const snowy = world.area.theme.snow
   const geo = useMemo(() => {
     const g = new IcosahedronGeometry(1, 1)
     const p = g.attributes.position
@@ -305,8 +409,8 @@ export function Rocks({ world }: { world: World }) {
       p.setXYZ(i, v.x, v.y * 0.7, v.z)
     }
     g.computeVertexNormals()
-    return colored(g, '#8f948a', '#b9bdae')
-  }, [])
+    return snowy ? colored(g, '#8f949a', '#ffffff') : colored(g, '#8f948a', '#b9bdae')
+  }, [snowy])
   const mat = useMemo(() => toon('#ffffff', { vertexColors: true }), [])
   const pts = useMemo(() => scatter(world, 23, 90, (_x, _z, d, dr) => d > 4.5 && d < 70 && dr > RIVER_HALF + 1), [world])
   const r = useMemo(() => rng(5), [])
@@ -328,10 +432,14 @@ export function Rocks({ world }: { world: World }) {
 }
 
 export function Flowers({ world }: { world: World }) {
+  return world.area.theme.flowers ? <FlowerSet world={world} colors={world.area.theme.flowers} /> : null
+}
+
+function FlowerSet({ world, colors }: { world: World; colors: string[] }) {
   const geo = useMemo(() => new IcosahedronGeometry(0.13, 0), [])
   const mat = useMemo(() => new MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.15 }), [])
   const pts = useMemo(() => scatter(world, 31, 3200, (x, z, d, dr, r) => d > 2.3 && d < 42 && dr > RIVER_HALF + 1 && noise(x * 0.08 + 1, z * 0.08) > 0.55 - (r() < 0.1 ? 1 : 0), 0.8), [world])
-  const palette = useMemo(() => ['#ffffff', '#fff6b0', '#ffc2d6', '#ffe066', '#b9d8ff', '#ffffff'].map(col), [])
+  const palette = useMemo(() => colors.map(col), [colors])
   const r = useMemo(() => rng(8), [])
   const meshRef = (m: InstancedMesh | null) => {
     if (!m || m.userData.done) return
@@ -390,7 +498,16 @@ const grassShader = {
 }
 
 export function Grass({ world }: { world: World }) {
-  const mat = useMemo(() => new ShaderMaterial({ ...grassShader, uniforms: UniformsUtils.clone(grassShader.uniforms), side: DoubleSide, fog: true }), [])
+  return world.area.theme.grass ? <GrassSet world={world} look={world.area.theme.grass} /> : null
+}
+
+function GrassSet({ world, look }: { world: World; look: NonNullable<Theme['grass']> }) {
+  const mat = useMemo(() => {
+    const m = new ShaderMaterial({ ...grassShader, uniforms: UniformsUtils.clone(grassShader.uniforms), side: DoubleSide, fog: true })
+    m.uniforms.base.value = col(look.base)
+    m.uniforms.tip.value = col(look.tip)
+    return m
+  }, [look])
   const geo = useMemo(() => {
     const g = new BufferGeometry()
     const w = 0.07
@@ -398,7 +515,10 @@ export function Grass({ world }: { world: World }) {
     g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4])
     return g
   }, [])
-  const pts = useMemo(() => scatter(world, 41, 60000, (_x, _z, d, dr, r) => d > 1.5 && dr > RIVER_HALF + 0.5 && r() < (d < 14 ? 1 : d < 30 ? 0.45 : 0.08), 0.75), [world])
+  const pts = useMemo(
+    () => scatter(world, 41, Math.round(60000 * look.density), (_x, _z, d, dr, r) => d > 1.5 && dr > RIVER_HALF + 0.5 && r() < (d < 14 ? 1 : d < 30 ? 0.45 : 0.08), 0.75),
+    [world, look],
+  )
   const r = useMemo(() => rng(9), [])
   const meshRef = (m: InstancedMesh | null) => {
     if (!m || m.userData.done) return
@@ -413,7 +533,7 @@ export function Grass({ world }: { world: World }) {
       // blades 0.3-0.75 m: knee-high for the fox
       mtx.compose(new Vector3(p.x, p.y - 0.05, p.z), q, new Vector3(s, 0.3 + r() * r() * 0.45, s))
       m.setMatrixAt(i, mtx)
-      m.setColorAt(i, c.setHSL(0.22 + (r() - 0.5) * 0.06, 0.6, 0.5 + r() * 0.25).multiplyScalar(1.6))
+      m.setColorAt(i, c.setHSL(0.22 + (r() - 0.5) * 0.06, 0.35, 0.5 + r() * 0.25).multiplyScalar(1.6))
     })
     m.instanceMatrix.needsUpdate = true
     m.computeBoundingSphere()
@@ -422,3 +542,50 @@ export function Grass({ world }: { world: World }) {
   return <instancedMesh ref={meshRef} args={[geo, mat, pts.length]} frustumCulled={false} />
 }
 
+
+// ---------- falling snow ----------
+
+/** snowflakes around the camera; each flake wraps inside a box centred on the camera so it never runs out */
+export function Snow() {
+  const COUNT = 2500
+  const BOX = 50
+  const { geo, seed } = useMemo(() => {
+    const r = rng(17)
+    const seed = Float32Array.from({ length: COUNT * 3 }, () => r() * BOX)
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(new Float32Array(COUNT * 3), 3))
+    return { geo: g, seed }
+  }, [])
+  const mat = useMemo(() => {
+    // soft round dot instead of the default square point
+    const c = document.createElement('canvas')
+    c.width = c.height = 32
+    const ctx = c.getContext('2d')!
+    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16)
+    grad.addColorStop(0, '#ffffffff')
+    grad.addColorStop(0.5, '#ffffffcc')
+    grad.addColorStop(1, '#ffffff00')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 32, 32)
+    return new PointsMaterial({ map: new CanvasTexture(c), size: 0.18, transparent: true, opacity: 0.9, depthWrite: false })
+  }, [])
+  useFrame((state) => {
+    const t = state.clock.elapsedTime
+    const cam = state.camera.position
+    const arr = (geo.attributes.position as BufferAttribute).array as Float32Array
+    const wrap = (v: number, c: number) => c + ((((v - c) % BOX) + BOX * 1.5) % BOX) - BOX / 2
+    for (let i = 0; i < COUNT; i++) {
+      const k = i * 3
+      arr[k] = wrap(seed[k] + Math.sin(t * 0.5 + i) * 0.8 + t * 0.4, cam.x)
+      arr[k + 1] = wrap(seed[k + 1] - t * (1.1 + (i % 7) * 0.1), cam.y)
+      arr[k + 2] = wrap(seed[k + 2], cam.z)
+      // a flake right in front of the lens would be a big blurry disc: push it up and out of the way
+      const dx = arr[k] - cam.x
+      const dy = arr[k + 1] - cam.y
+      const dz = arr[k + 2] - cam.z
+      if (dx * dx + dy * dy + dz * dz < 9) arr[k + 1] += 6
+    }
+    geo.attributes.position.needsUpdate = true
+  })
+  return <points geometry={geo} material={mat} frustumCulled={false} />
+}

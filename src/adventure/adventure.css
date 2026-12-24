@@ -57,6 +57,13 @@
   box-shadow: 0 2px 0 #d89b00;
 }
 
+.adv-dots .boss {
+  width: 20px;
+  height: 20px;
+  margin: -3px 0;
+  background: #e8d2f0;
+}
+
 .adv-dots .now {
   background: var(--green);
   animation: pulse 1.6s infinite;
@@ -176,4 +183,38 @@
   gap: 12px;
   text-align: center;
   padding: 20px;
+}
+
+.adv-boss {
+  background: #fbe9ff;
+  font-weight: 800;
+}
+
+.adv-level {
+  margin: 0;
+  font-weight: 800;
+  color: var(--orange-dark);
+}
+
+.adv-question .choice.pic {
+  min-height: 0;
+  padding: 6px;
+}
+
+.adv-question .visual svg {
+  max-height: 28vh;
+}
+
+.adv-question .choice.pic svg {
+  max-height: 16vh;
+}
+
+/* boss fight: the panel moves aside so the boss stays in view */
+@media (min-width: 900px) {
+  .adv-question.panel.side {
+    left: auto;
+    right: 12px;
+    translate: none;
+    width: min(440px, 40%);
+  }
 }

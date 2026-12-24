@@ -15,6 +15,10 @@ import {
   subProblem,
 } from './shared'
 import { mixOf, wordMulDiv, wordMulti } from './word'
+import { time3 } from './time'
+import { perimeter3 } from './measure'
+import { angles3 } from './geometry'
+import { charts3 } from './data'
 
 const numbers10k: Topic['gen'] = (level, c) => {
   const { n, t } = c
@@ -286,6 +290,10 @@ export const grade3: Topic[] = [
   { id: 'equations3', icon: '⚖️', gen: (level, c) => equation(c, level, false) },
   { id: 'letters', icon: '🔤', gen: letters },
   { id: 'word3', icon: '📖', gen: (level, c) => (level <= 2 ? wordMulDiv(c, 10) : wordMulti(c, false)) },
+  { id: 'time3', icon: '📅', gen: time3 },
+  { id: 'perimeter3', icon: '📏', gen: perimeter3 },
+  { id: 'angles3', icon: '📐', gen: angles3 },
+  { id: 'charts3', icon: '🎲', gen: charts3 },
 ]
 grade3.push({ id: 'mix', icon: '🎲', gen: mixOf(grade3) })
 
